@@ -30,4 +30,4 @@ ia-tools = "ia_tools.cli:main"
 include = ["ia_tools*"]
 
 [tool.setuptools.package-data]
-"ia_tools" = ["py.typed"]
+"ia_tools" = ["py.typed", "studio_compat.json", "templates/**/*"]
