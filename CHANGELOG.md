@@ -2,6 +2,13 @@
 
 Toutes les modifications notables apportées à ce projet sont consignées dans ce fichier.
 
+## [1.2.0](https://github.com/Pi0up/ai-skills/compare/v1.1.0...v1.2.0) (2026-12-07)
+
+### ✨ Features
+
+* **mermaid:** emit pure %%@ directives and metadata.json v1.3 for ai-studio ([aaaedd0](https://github.com/Pi0up/ai-skills/commit/aaaedd0de2b2a7af2e29d2135966376896c5f9f7))
+* **validator:** automate MMD-01 to MMD-04 studio compliance checks ([f26ceb8](https://github.com/Pi0up/ai-skills/commit/f26ceb86bd69e14e2c56af64dcc6bb458b20d6db))
+
 ## [1.1.0](https://github.com/Pi0up/ai-skills/compare/v1.0.0...v1.1.0) (2026-11-09)
 
 ### ✨ Features
