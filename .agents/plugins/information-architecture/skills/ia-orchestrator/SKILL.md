@@ -78,8 +78,7 @@ Never split sitemap outputs and userflow outputs into separate folders. They mus
 ### Step 2: Build the Arborescence (Part 1)
 Activate skill `ia-sitemap`:
 1. Create or update reference tables directly in `infoarchi_docs/`:
-   - `pages.md` (template codes `HOME`, `L`, `C`, `F`, `D`, `E`, `H`, hierarchical canonical URLs mirroring the breadcrumb with semantic English slugs, access rights, `FEAT-XXX` capabilities; **strictly single parent, absolute prohibition of multi-parenting**)
-   - **Quality Gate (Anti-Code Pollution in URLs)**: Systematically verify that no URL segment contains a technical page code (`c001`, `l002`, `h001`, etc.). Every URL must reflect an intuitive English breadcrumb (`projects/`, `[id]/`, `settings/`).
+   - `pages.md` (template codes `HOME`, `L`, `C`, `F`, `D`, `E`, `H`, hierarchical canonical URLs, access rights, `FEAT-XXX` capabilities; **strictly single parent, absolute prohibition of multi-parenting**)
    - `roles.md` (unique role codes, including mandatory `ANONYMOUS`)
    - `variantes.md` (`CODE@ROLE:VARIANT`, `condition_spec`; handles permissions and display variants)
    - `modules.md` (`M001`, out-of-tree reusable blocks, invocation, scope: `ALL/PUBLIC/AUTH/@ROLE/PAGE:`)
@@ -124,9 +123,9 @@ python -m ia_tools.cli validate --dir infoarchi_docs
 ```
 - If violations are detected (broken references after external changes, broken URLs, missing break markers, uncovered pages), immediately apply normative corrective actions.
 - Audit generated `.mmd` artifacts (via `ia-audit`):
-  - Every userflow (`PF-*.mmd`) must feature line 1 `%%@file` metadata with `kind=userflow` (never `kind=sitemap`), `id`, `title`, `uc`, and `statut`.
-  - Every UC overview (`UC-*-overview.mmd`) must feature line 1 `%%@file` with `kind=userflow`, `view=uc`, and `uc=UC-...`.
+  - Every userflow (`PF-*.mmd`) must feature line 1 `%%@file` metadata with `kind=userflow` (never `kind=sitemap`), `id`, `title`, `uc`, and `statut` (no obsolete `UC-*-overview.mmd` files).
   - Sitemaps (`sitemap-*.mmd`) must explicitly declare `kind=sitemap`.
+  - `metadata.json` follows v1.3 schema (`header`, `diagrams`, `use_cases`, `entities`).
   - Zero `preview.html` or viewer copies produced in `generated/`.
 
 ### Step 7: Visual Inspection in Studio (Online Reference Visualizer)

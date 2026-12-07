@@ -49,18 +49,20 @@ When auditing generated directories (e.g. `infoarchi_docs/generated/`), systemat
    - If variant or branching: must declare `diverge=PF-...@N` (and `rejoint=PF-...@M` if applicable).
    - Identifiers `id` and `uc` must strictly match definitions in `infoarchi_docs/uc/UC-*.md`.
 
-2. **UC Overviews Metadata (`UC-*-overview.mmd`)**:
-   - Line 1 must begin with the `%%@file` directive.
-   - Must contain `kind=userflow`, `view=uc`, and `uc=UC-...`.
-   - Never classify a UC overview with `kind=sitemap`.
-   - Identifier `id=UC-...` and `title="..."` must match the use case specification.
+2. **Use Cases & Linear Journeys (`PF-*.mmd`)**:
+   - No monolithic `UC-*-overview.mmd` file should be present (UCs are native Studio folders grouped via `uc=UC-...` and `use_cases` in `metadata.json`).
+   - Every `PF-*.mmd` must declare line 1 `%%@file` with `kind=userflow` (never `kind=sitemap`), `id=PF-...`, `title="..."`, `uc=UC-...`, and `statut=nominal|variante|segment`.
+   - If variant or branching: must declare `diverge=PF-...@N` (and `rejoint=PF-...@M` if applicable).
+   - Identifiers `id` and `uc` must strictly match definitions in `infoarchi_docs/uc/UC-*.md`.
+   - Edges must be declared one per line (or accompanied by explicit `%%@edge` directives).
 
 3. **Sitemaps Metadata (`sitemap-*.mmd`)**:
    - Line 1 must declare `%%@file` with `kind=sitemap` explicitly (e.g., `%%@file id=sitemap-overview title="..." kind=sitemap`).
 
-4. **Studio Visualizer Cleanliness**:
+4. **Studio Visualizer Cleanliness & Metadata Contract**:
    - The reference visualizer is hosted online at: **https://pi0up.github.io/ai-studio/**
-   - **Zero-runtime check**: Verify that NO `preview.html` (nor any local copy of the Studio viewer application) is present in the `generated/` directory. Generated directories must only contain diagrams (`*.mmd`), the metadata registry (`metadata.json`), and screen sheets (`screen-sheets/`).
+   - **Zero-runtime check (`MMD-03`)**: Verify that NO `preview.html` or `index.html` (nor any local copy of the Studio viewer application) is present in `generated/`. Generated directories must only contain diagrams (`*.mmd`), `metadata.json`, and `screen-sheets/`.
+   - **Metadata v1.3 check (`MMD-04`)**: Verify that `metadata.json` is valid JSON following the canonical v1.3 schema (`header.format == "ia-metadata"`, `header.template_version`, `use_cases`, `entities`).
 
 ---
 
@@ -93,9 +95,10 @@ python -m ia_tools.cli validate --dir . --output rapport-audit.md
    - R-12 / C9: If a page is not covered by a journey, integrate it into a relevant use case.
    - R-21: Adjust post-CALL screen to match the callee's guaranteed landing screen.
    - R-30: Insert `⏸` and session memory specifications on `ATT` waits and `EXT` external exchanges.
-   - MMD-01: Correct or add missing `%%@file` headers in generated `.mmd` files, ensuring `kind=userflow` on all userflows and UC overviews, and `kind=sitemap` on sitemaps.
-   - MMD-02: Ensure UC overviews declare `view=uc` and `uc=UC-...`.
-   - MMD-03: Remove any `preview.html` or viewer application copy accidentally generated or copied into `generated/`.
+   - MMD-01: Correct or add missing `%%@file` headers in generated `.mmd` files, ensuring `kind=userflow` on all userflows and `kind=sitemap` on sitemaps, with zero YAML frontmatter or inline styling.
+   - MMD-02: Remove any obsolete `UC-*-overview.mmd`, ensure every `PF-*.mmd` declares `kind=userflow`, `uc=UC-...`, and `statut=nominal|variante|segment`, and avoid chained edges without `%%@edge`.
+   - MMD-03: Remove any `preview.html` or `index.html` viewer copy accidentally generated or copied into `generated/`.
+   - MMD-04: Ensure `metadata.json` is valid JSON matching schema v1.3 (`header`, `diagrams`, `use_cases`, `entities`).
 2. **Address Warnings (Should)**:
    - C15 / R-05: Identify unjustified duplicate screens for the same entity; request human arbitration to mutualize with variants or document functional divergence.
    - R-15: Connect or archive orphan segments.

@@ -5,8 +5,10 @@
 > **Documents frères associés** :
 > - [Information Architecture — Part 1: Arborescence Specification](./spec-arborescence.md)
 > - [Information Architecture — Part 2: Userflows Specification (Journey Graph)](./spec-userflows.md)  
-> **Version** : 1.5 — Novembre 2026  
-> **Statut** : Validé (révision v1.5 : distinction stricte UC dossier / parcours PF linéaires empilés verticalement, centrage sans rebond, liaisons cross courbes de Bézier, stacking vertical badges et tags SVG, minification du livrable unique `dist/preview.html`, harmonisation des cartes ACT/ATT et élimination des redondances de titres)
+> **Document normatif maître (UI & moteur de rendu)** : [Pi0up/ai-studio — specs/spec-preview.md](https://github.com/Pi0up/ai-studio/blob/main/specs/spec-preview.md)  
+> **Contrat de compatibilité local** : [`ia_tools/studio_compat.json`](../ia_tools/studio_compat.json)  
+> **Version** : 1.6 — Décembre 2026  
+> **Statut** : Validé (alignement `ai-studio` v1.3.0 : stratégie **Online-First sans vendoring Git**, dual-build `dist/index.html` + `standalone.html`, zéro `preview.html` dans `generated/`, `metadata.json` v1.3 avec `header`/`diagrams`/`use_cases`/`entities`, parcours `PF-<id>.mmd` purs `%%@` sans `-collapsed`, service en mémoire via `ia-tools preview`)
 
 ---
 
@@ -51,13 +53,13 @@
 
 ## 1. Objet et Philosophie du Visualiseur
 
-Le fichier `preview.html` (généré à partir du template officiel distribué par [ai-studio](https://github.com/Pi0up/ai-studio)) constitue le **visualiseur unifié autonome** de l'ensemble des livrables graphiques et documentaires générés pour un projet d'Architecture de l'Information (IA) : arborescences (sitemaps) et parcours utilisateurs (userflows).
+Le visualiseur officiel d'Architecture de l'Information est l'application web externe [**ai-studio**](https://github.com/Pi0up/ai-studio) (accessible en ligne sur [https://pi0up.github.io/ai-studio/](https://pi0up.github.io/ai-studio/)), qui constitue le **visualiseur unifié autonome** de l'ensemble des livrables graphiques et documentaires générés pour un projet d'IA : arborescences (sitemaps) et parcours utilisateurs (userflows). Ce dépôt maintient uniquement le contrat d'interface et de données compatible (`ia_tools/studio_compat.json`) sans dupliquer de copie HTML du visualiseur dans Git.
 
 ### 1.1 Objectifs clés
-1. **Visualiseur unique** : charger, afficher, filtrer et inspecter tous les diagrammes (`sitemap-*.mmd`, `PF-*.mmd`…) et leurs métadonnées dans un répertoire cible (par défaut `generated/`).
+1. **Visualiseur unique** : charger, afficher, filtrer et inspecter tous les diagrammes (`sitemap-*.mmd`, `PF-*.mmd`…) et leurs métadonnées dans un répertoire cible (par défaut `generated/`), sans embarquer de copie `preview.html` dans ce dossier.
 2. **Habillage piloté par la meta** : l'apparence d'un élément dépend de son **type, état, variante, rôle, accès, tags**… Ces informations sont stockées dans les fichiers `.mmd` (meta de fichier ou de nœud, §2.4). Elles ne gênent pas la lecture dans un lecteur Mermaid standard ; elles ajoutent le style dans le visualiseur.
 3. **Navigation entre livrables** : un même objet (page) apparaît dans l'arbo et dans les parcours ; le visualiseur permet de passer de l'un à l'autre (« voir dans l'arbo », « voir dans les parcours »).
-4. **Autonomie totale** : distribué sous la forme d'un unique fichier HTML5 autonome `dist/preview.html` intégrant CSS et JavaScript vanilla minifiés. Fonctionne nativement en protocole `file://` sans nécessiter de serveur local ou de runtime Node.js, ainsi que derrière un serveur HTTP local (`ia-tools preview`).
+4. **Distribution Dual-Build & Autonomie** : côté `ai-studio` v1.3+, le build produit d'une part la Web App modulaire (`dist/index.html`, servie sur GitHub Pages) et d'autre part le bundle autonome tout-en-un (`standalone.html` / asset de release GitHub) utilisable hors ligne via `ia-tools studio update` (cache utilisateur `~/.cache/ia-tools/studio/`) et servi en mémoire par `ia-tools preview`.
 5. **Inspection contextuelle** : survol (aperçu rapide) et clic (inspecteur complet : URL, template, rôles, accès, `ctx_in`/`ctx_out`, signaux de tracking, fiche écran).
 
 ### 1.2 Principes directeurs
@@ -81,12 +83,11 @@ Le fichier `preview.html` (généré à partir du template officiel distribué p
 
 ```
 generated/
-├── preview.html                     <-- Visualiseur unifié autonome
-├── metadata.json                    <-- Registre indexé des métadonnées détaillées (par code)
-├── sitemap-overview.mmd             <-- Arborescence générale
+├── metadata.json                    <-- Registre v1.3 (header, diagrams, use_cases, entities)
+├── sitemap-overview.mmd             <-- Arborescence générale (%%@file kind=sitemap)
 ├── sitemap-detailed.mmd             <-- Arborescence détaillée (variantes, modules, renvois)
 ├── sitemap-by-role.mmd              <-- Arborescence filtrée par rôle
-├── PF-xxx-NOM.mmd                   <-- Parcours nominal (strictement linéaire, relié à son UC via uc=UC-xxx)
+├── PF-xxx-NOM.mmd                   <-- Parcours nominal (strictement linéaire, uc=UC-xxx)
 ├── PF-xxx-VAR-yyy.mmd               <-- Parcours variante (strictement linéaire, diverge/rejoint)
 ├── PF-xxx-SEG-zzz.mmd               <-- Segment réutilisable (strictement linéaire)
 └── screen-sheets/                   <-- Fiches écrans Markdown synthétiques
@@ -94,17 +95,16 @@ generated/
     └── screen-L001.md
 ```
 
+> Aucun fichier `preview.html`, `index.html` ou `UC-*-overview.mmd` ne doit figurer dans `generated/`.
+
 ### 2.2 Sources de données ingérées
-1. **Diagrammes Mermaid (`*.mmd`)** : code Mermaid + meta `%%@` (§2.4). Les métadonnées sont portées exclusivement par les directives en commentaires `%%@file`, `%%@node`, `%%@edge` (politique de migration stricte vers `%%@file`, sans frontmatter YAML).
-2. **Registre `metadata.json`** : données **lourdes** indexées par `code` (`ctx_in`, `ctx_out`, signaux de tracking, rupture). Chargé au démarrage, à la demande (survol enrichi, inspecteur) ou par glisser-déposer direct sur `preview.html`.
-   - **Entête normatif (`header`)** :
-     - `header.format` : Identifiant du format (par défaut `"ia-metadata"`).
-     - `header.version` : Version du schéma de métadonnées (ex. `"1.3.0"`).
-     - `header.template_version` : Version cible des templates de diagrammes (ex. `"1.3.0"`), permettant au Studio d'adapter son comportement aux différentes versions de templates et de signaler d'éventuelles incompatibilités.
-     - `header.project` : Métadonnées de projet contextuelles (nom, date, auteur).
-   - **Corps des entités (`entities`)** : Dictionnaire d'objets indexé par `code` d'écran/nœud.
-   - **Glisser-Déposer direct** : L'utilisateur peut à tout moment glisser-déposer son fichier `metadata.json` sur la fenêtre pour actualiser instantanément l'ensemble des données d'inspection et de conformité sans rechargement.
-   - **Rétrocompatibilité assurée** : Studio gère nativement le format historique plat sans entête (`{ "HOME": { ... } }`).
+1. **Diagrammes Mermaid (`*.mmd`)** : code Mermaid pur + meta `%%@` (§2.4). Les métadonnées sont portées exclusivement par les directives en commentaires `%%@file`, `%%@node`, `%%@edge` (sans frontmatter YAML ni style inline).
+2. **Registre `metadata.json` (Schéma v1.3)** : index complet structuré autour de :
+   - **`header`** : `format` (`"ia-metadata"`), `version` (`"1.3.0"`), `template_version` (`"1.3.0"`), `project`.
+   - **`diagrams`** : liste des fichiers `.mmd` générés pour faciliter la découverte HTTP.
+   - **`use_cases`** : dictionnaire des Cas d'Usage (`id`, `title`, `objectifs`, `roles`, `journeys`) alimentant les dossiers UC natifs du Studio.
+   - **`entities`** : dictionnaire d'entités indexé par `code` d'écran/nœud (`ctx_in`, `ctx_out`, signaux de tracking, rupture, fiche écran).
+   - **Rétrocompatibilité assurée** : Studio gère également le format historique plat sans entête (`{ "HOME": { ... } }`).
 3. **Fiches écrans (`screen-sheets/screen-*.md`)** : entrées, sorties, fonctionnalités, contextes et événements d'un écran.
 
 ### 2.3 Pipeline de découverte et modes de chargement
@@ -659,23 +659,30 @@ Bascule instantanée par `document.body.dataset.theme = 'light' | 'dark'`. **Au 
 ## 10. Commandes CLI et Intégration dans l'Outillage
 
 ### 10.1 Génération
-`generate-mermaid` produit les `.mmd` **avec leurs lignes `%%@`** à partir des templates prédéfinis, et copie le livrable `preview.html` vers `{out_dir}/preview.html` avec `--preview` :
+`generate-mermaid` produit les `.mmd` purs **avec leurs directives `%%@`** (`sitemap-overview.mmd`, `sitemap-detailed.mmd`, `PF-*.mmd` sans suffixe `-collapsed` ni fichier `UC-*-overview.mmd`) ainsi que `metadata.json` v1.3, sans copier de visualiseur HTML dans `{out_dir}` :
 ```bash
-python -m ia_tools.cli generate-mermaid --type all --out generated --preview
+python -m ia_tools.cli generate-mermaid --dir infoarchi_docs --type all --out infoarchi_docs/generated
 ```
 
-### 10.2 Serveur local
+### 10.2 Visualisation (Web App en ligne & serveur local en mémoire)
 ```bash
-# Dossier generated/ par défaut (port 8000, bascule automatique si occupé)
-python -m ia_tools.cli preview
+# Ouvrir la Web App officielle en ligne (https://pi0up.github.io/ai-studio/)
+python -m ia_tools.cli studio open
 
-# Dossier et port personnalisés
-python -m ia_tools.cli preview --dir build/architecture --port 8080 --no-open
+# Consulter la compatibilité et l'état du cache hors-ligne
+python -m ia_tools.cli studio info
+
+# Mettre en cache le bundle standalone (~/.cache/ia-tools/studio/) pour usage hors-ligne
+python -m ia_tools.cli studio update
+
+# Serveur local servant generated/ + le Studio en mémoire (n'écrit jamais preview.html sur disque)
+python -m ia_tools.cli preview --dir infoarchi_docs/generated --port 8080
 ```
 
 ### 10.3 Règle pour les générateurs
-- Ne **jamais** émettre `classDef`, `style`, `linkStyle` ni `:::`.
-- Toujours émettre `%%@file`, un `%%@node` par nœud portant au moins `code` et `type`, et un `%%@edge` pour tout lien dont la nature n'est pas déductible du trait.
+- Ne **jamais** émettre `classDef`, `style`, `linkStyle`, `:::`, ni HTML inline (`<div class='ia-card'>`).
+- Émettre au maximum une arête par ligne dans le bloc Mermaid et doubler la sémantique via `%%@edge`.
+- Toujours émettre `%%@file`, un `%%@node` par nœud portant au moins `code` et `type`, et un `%%@edge` pour chaque lien.
 - Utiliser des `id` Mermaid sûrs (§2.4.3) ; `id` de diagramme **unique** par projet (deux fichiers ne partagent pas le même `id`).
 - Les codes de page sont **uniques par projet** : un même code ne désigne qu'une page.
 
@@ -701,7 +708,7 @@ Un clic sur une ligne du panneau centre le nœud concerné.
 
 | ID | Intitulé | Critère d'acceptance | Priorité |
 | :--- | :--- | :--- | :--- |
-| **REQ-PVW-01** | Visualiseur unique autonome | Tous les livrables d'un projet sont consultables via l'unique `generated/preview.html`, sans serveur Node | Must |
+| **REQ-PVW-01** | Visualiseur unique autonome | Tous les livrables d'un projet (`generated/`) sont consultables via [https://pi0up.github.io/ai-studio/](https://pi0up.github.io/ai-studio/) ou `ia-tools preview` (en mémoire), sans copie HTML dans `generated/` | Must |
 | **REQ-PVW-02** | Pureté Mermaid et meta en commentaires | Chaque `.mmd` généré s'affiche sans erreur dans un lecteur Mermaid standard ; il ne contient aucun style ; la meta est exclusivement en lignes `%%@` | Must |
 | **REQ-PVW-03** | Compatibilité multi-navigateurs | Chrome/Edge via File System Access API ; Firefox/Safari via input de dossier | Must |
 | **REQ-PVW-04** | Fluidité pan & zoom | Zoom molette centré curseur (`0.15x`–`4.0x`), pan, ajustement à la vue, zoom sur nœud | Must |
@@ -726,7 +733,7 @@ Un clic sur une ligne du panneau centre le nœud concerné.
 | **REQ-PVW-23** | Replier / déplier un sous-arbre | Masque / montre les descendants, recalcule la mise en page | Could |
 | **REQ-PVW-24** | Surcharge des tokens | Fichier optionnel `preview.theme.json` remplaçant des tokens §3.2 | Could |
 | **REQ-PVW-25** | Mini-carte | Aperçu global cliquable des grands diagrammes | Could |
-| **REQ-PVW-26** | Minification & Bundle optimisé | Le build génère uniquement `dist/preview.html` minifié (HTML/CSS/JS optimisés, commentaires purgés, sans doublon `index.html`) | Must |
+| **REQ-PVW-26** | Dual-build & Bundle standalone | Le build d'`ai-studio` v1.3+ génère la distribution modulaire (`dist/index.html` pour GitHub Pages) et le bundle autonome (`standalone.html` / asset release) | Must |
 
 ---
 

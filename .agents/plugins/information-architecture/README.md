@@ -117,9 +117,9 @@ python -m ia_tools.cli sync-registry --dir . --out registre
 ```
 
 ### 3.3 Generate Mermaid Diagrams
-Generates `flowchart TD` (sitemap overview, detailed) and `flowchart LR` (userflow overview, collapsed, expanded) with frontmatter metadata and a single unified interactive HTML preview:
+Generates pure `%%@`-annotated `flowchart TD` (sitemap overview, detailed) and `flowchart LR` (linear `PF-*.mmd` userflows) plus the canonical v1.3 `metadata.json` registry (without copying any local HTML viewer into `generated/`):
 ```bash
-python -m ia_tools.cli generate-mermaid --dir . --out generated --preview
+python -m ia_tools.cli generate-mermaid --dir . --out generated
 ```
 
 ### 3.4 Extract Screen Sheets
@@ -129,20 +129,28 @@ python -m ia_tools.cli extract-screens --dir . --out generated/screen-sheets
 ```
 
 ### 3.5 Studio Visualizer (`ai-studio`)
-The Information Architecture Studio is maintained and published in its dedicated external repository:
+The Information Architecture Studio is maintained and published in its dedicated external repository (Online-First, zero vendored HTML in Git):
 - **Repository**: [https://github.com/Pi0up/ai-studio](https://github.com/Pi0up/ai-studio)
 - **Live Web App**: [https://pi0up.github.io/ai-studio/](https://pi0up.github.io/ai-studio/)
+- **Compatibility Contract**: [`ia_tools/studio_compat.json`](./ia_tools/studio_compat.json)
 
-#### Run Local Preview Server
+#### Open Online Web App or Run In-Memory Local Preview Server
 ```bash
+# Check compatibility and offline cache status
+python -m ia_tools.cli studio info
+
+# Open official online Web App
+python -m ia_tools.cli studio open
+
+# Serve generated/ locally with in-memory Studio from user offline cache (never writes preview.html to generated/)
 python -m ia_tools.cli preview --dir generated
 ```
 
-#### Update Studio Template from GitHub Releases
+#### Cache Offline Standalone Bundle (`~/.cache/ia-tools/studio/`)
 ```bash
 python -m ia_tools.cli studio update
 # Or specify a release tag:
-# python -m ia_tools.cli studio update --tag v1.0.0
+# python -m ia_tools.cli studio update --tag v1.3.0
 ```
 
 ---
@@ -150,12 +158,11 @@ python -m ia_tools.cli studio update
 ## 4. Templates Catalog (`templates/`)
 
 Pre-built templates are available in [`templates/`](./templates/):
-- **Arborescence Tables**: `templates/arborescence/tables/` (`pages.md`, `variantes.md`, `modules.md`, `composants_page.md`, `renvois.md`, `roles.md`).
+- **Arborescence Tables**: `templates/arborescence/tables/` (`pages.md`, `variantes.md`, `modules.md`, `composants_page.md`, `renvois.md`, `roles.md`, `services_externes.md`).
 - **Userflows & Registry**: `templates/userflows/` (`uc/UC-template.md`, `registre/glossaire.md`, `registre/noeuds.md`).
 - **Derived Deliverables**: `templates/derived/` (`screen-sheet-template.md`, `tracking-plan-template.md`, `qa-uat-test-plan-template.md`).
 - **Audit**: `templates/audit/audit-report-template.md`.
 - **Mermaid Diagrams**: `templates/arborescence/*.mmd` (`sitemap-overview.mmd`, `sitemap-detailed.mmd`, `sitemap-by-role.mmd`) and `templates/userflows/*.mmd` (`flow-collapsed.mmd`, `flow-expanded.mmd`, `flow-variant.mmd`, `components-palette.mmd`).
-- **Unified Preview**: `templates/themes/unified-preview-template.html`.
 
 ---
 

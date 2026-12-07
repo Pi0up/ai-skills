@@ -68,18 +68,25 @@ regex    : ^[a-z][a-z0-9_]*=[A-Z][A-Z0-9_]*(?: ; [a-z][a-z0-9_]*=[A-Z][A-Z0-9_]*
 example  : origin=SEARCH ; folder=DRAFT ; data=COMPLETE
 ```
 
-### 2.4 File Organization
+### 2.4 File Organization & Workspace Convention (infoarchi_docs)
 
-```
-registre/pages.md         (synchronized from 'pages', 'variantes', 'composants_page')
-registre/modules.md       (synchronized from 'modules')
-registre/services_externes.md (synchronized from 'services_externes')
-registre/roles.md         (synchronized from 'roles')
-registre/noeuds.md        (node event catalog)
-registre/glossaire.md     (closed context glossary)
-uc/UC-xxx.md              (use case specifications and journeys)
-generated/                (generated Mermaid diagrams, screen sheets, preview.html)
-```
+All Information Architecture artifacts (Part 1 Arborescence and Part 2 Userflows) share a single project root directory infoarchi_docs/:
+
+`
+infoarchi_docs/
+├── pages.md                  (source of truth: sitemap pages)
+├── roles.md, variantes.md... (sitemap reference tables)
+├── registre/
+│   ├── pages.md              (synchronized from 'pages', 'variantes', 'composants_page')
+│   ├── modules.md            (synchronized from 'modules')
+│   ├── services_externes.md  (synchronized from 'services_externes')
+│   ├── roles.md              (synchronized from 'roles')
+│   ├── noeuds.md             (node event catalog)
+│   └── glossaire.md          (closed context glossary)
+├── uc/
+│   └── UC-xxx.md             (use case specifications and journeys)
+└── generated/                (unified Studio intake: sitemaps, userflows, metadata.json, screen-sheets/)
+`
 
 ## 3. Use Cases and Journeys
 
@@ -125,7 +132,7 @@ A variant only defines its distinct steps between `diverge_de` and `rejoint`.
 1. **Raw data isolation**: Every variant journey is authored in its own separate file (e.g., `PF-xxx-VAR-yyy.mmd` or `PF-xxx-VAR-yyy.md`), strictly decoupled from the nominal flow.
 2. **Strict linearity**: Within its file, a variant journey forms a strictly linear sequence between `diverge_de` and `rejoint` (or terminal node). It must NOT embed nominal steps or internal branches.
 3. **Contextualized origin**: The variant explicitly declares its departure point (`diverge_de: PF-...@N` / `diverge=PF-...@N`) and rejoining target (`rejoint: PF-...@M` / `rejoint=PF-...@M`).
-4. **Unified composite overview**: In the Use Case overview (`UC-xxx-overview.mmd` or visualizer composite view), all consistent variations are assembled into a single unified journey graph, modeling all possible paths while preserving raw file isolation.
+4. **Unified composite overview**: In the Studio visualizer, all consistent variations sharing `uc=UC-xxx` are grouped under a native Use Case folder (`use_cases` in `metadata.json`) and displayed as stacked linear tracks on the same canvas, preserving raw file isolation.
 
 #### Fields Specific to Segments
 
@@ -162,7 +169,7 @@ Journeys and journey graph overviews are represented using standard Mermaid tran
 - **Y-Axis Alignment Rule**: In visual projections, all nominal steps of a journey and all steps of a standalone linear variant flow MUST be aligned on the exact same horizontal baseline (row 0, identical `Y` coordinate). Branching variants occupy dedicated parallel lanes below without shifting the nominal path downward.
 
 ### 3.5 Visual Projections and Selective Layer Filtering (Topological Contraction)
-When visualizing journeys in the Unified Viewer (`preview.html`):
+When visualizing journeys in [`ai-studio`](https://pi0up.github.io/ai-studio/):
 - **Full Functional Journey (Default)**: Displays all chronological steps (`ECR`, `ACT`, `ATT`, `CALL`, `EXT`).
 - **Screen-Centric Journey (Selective Filtering)**: The viewer allows hiding `Actions (ACT)` or `Asynchronous Waits (ATT)`. Hiding intermediate steps performs a **transitive topological contraction** of the graph: hidden nodes are eliminated and their immediate predecessors and successors are directly bridged (`Screen A --> Screen B`), keeping the nominal path strictly on the Y baseline with continuous spacing.
 

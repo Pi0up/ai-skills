@@ -67,9 +67,8 @@ infoarchi_docs/
     ├── metadata.json          <-- Unified metadata registry (pages + journeys)
     ├── sitemap-overview.mmd   <-- Arborescence diagram
     ├── sitemap-detailed.mmd   <-- Detailed sitemap diagram
-    ├── PF-*.mmd               <-- All user journey diagrams
-    ├── UC-*-overview.mmd      <-- Use case synthetic diagrams
-    └── screen-sheets/         <-- Deduce cross-cutting screen sheets
+    ├── PF-*.mmd               <-- All linear user journey diagrams (grouped by UC in Studio)
+    └── screen-sheets/         <-- Deduced cross-cutting screen sheets
         ├── screen-HOME.md
         └── ...
 ```
@@ -86,17 +85,15 @@ infoarchi_docs/
 6. **Sitemap Coverage (R-12 / C9)**: All arborescence pages (except hubs `H` and technical error pages `E`) must be traversed by at least one journey.
 7. **Virtual Children & Canonical Reuse (P9 / R-05)**: When a journey reaches an entity from a secondary list or filtered view, reuse its canonical reference with its variant (`:VARIANT` or `@ROLE`).
 8. **Explicit Header Metadata (`%%@file`) for Studio Classification**:
-   The Studio parser initializes every `.mmd` diagram with `kind=sitemap` by default. To guarantee that Studio correctly classifies userflows and use cases, **every** generated `.mmd` file MUST explicitly declare `%%@file` metadata on line 1 before `flowchart LR` / `flowchart TD`:
+   The Studio parser initializes every `.mmd` diagram with `kind=sitemap` by default. To guarantee that Studio correctly classifies userflows and groups them into Use Case folders, **every** generated `.mmd` file MUST explicitly declare `%%@file` metadata on line 1 before `flowchart LR` / `flowchart TD`:
    - **For a Userflow (`PF-*.mmd`)**:
      At minimum:
      `%%@file id=PF-IDENTIFIANT title="Titre du parcours" kind=userflow uc=UC-IDENTIFIANT statut=nominal`
      - Adapt `statut` according to conventions: `statut=nominal` (nominal flow), `statut=variante` (variant flow), `statut=segment` (factored segment).
      - When the journey diverges or rejoins another flow, emit: `diverge=PF-PARENT@N` and `rejoint=PF-PARENT@M`.
-   - **For a Use Case Overview (`UC-*-overview.mmd`)**:
-     At minimum:
-     `%%@file id=UC-IDENTIFIANT title="Titre du cas d'usage" kind=userflow view=uc uc=UC-IDENTIFIANT`
    - **Strict Rules**:
-     - Never use `kind=sitemap` for a userflow or UC overview.
+     - Do NOT generate `UC-*-overview.mmd` files (Studio natively creates Use Case folders from `uc=UC-...` and `use_cases` in `metadata.json`).
+     - Never use `kind=sitemap` for a userflow.
      - Verify that IDs (`PF-...`, `UC-...`) and titles strictly match source specifications in `infoarchi_docs/uc/UC-*.md`.
 
 ---
@@ -143,9 +140,8 @@ python -m ia_tools.cli generate-mermaid --dir infoarchi_docs --type userflows --
 Userflows follow a **left-to-right horizontal** layout (`flowchart LR`).
 Because they are written to `infoarchi_docs/generated/`, they reside side-by-side with `sitemap-overview.mmd` and `metadata.json`.
 Produced userflow diagrams in `infoarchi_docs/generated/`:
-- `PF-*.mmd`: user journey diagrams (line 1: `%%@file id=PF-... kind=userflow uc=UC-... statut=...`).
-- `UC-*-overview.mmd`: synthetic use case diagrams (line 1: `%%@file id=UC-... kind=userflow view=uc uc=UC-...`).
-- `metadata.json`: unified metadata registry consumed by the Studio inspector.
+- `PF-*.mmd`: linear user journey diagrams (line 1: `%%@file id=PF-... kind=userflow uc=UC-... statut=...`).
+- `metadata.json`: unified v1.3 metadata registry (`header`, `diagrams`, `use_cases`, `entities`) consumed by the Studio inspector and UC folder grouping.
 
 ### 6. Validate Conjointly
 Run the validation engine to confirm that Studio and tools can resolve all cross-references between sitemap pages and user case steps:

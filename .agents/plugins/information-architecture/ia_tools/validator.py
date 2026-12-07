@@ -8,8 +8,13 @@ Vérifie :
 
 from __future__ import annotations
 
+import json
 import re
+from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
+
+from .mermaid_gen import MermaidGenerator
+from .studio_sync import load_studio_compat
 
 from .models import (
     RE_CODE,
@@ -307,6 +312,41 @@ class IAValidator:
                             proposition=f"L'URL devrait commencer par '{expected_prefix}'.",
                         )
                     )
+
+            # Contrôle sémantique des segments d'URL (anti-code-pollution & fil d'Ariane)
+            clean_path = url.strip("/")
+            segments = [s for s in clean_path.split("/") if s]
+            for seg in segments:
+                base_seg = seg.split("#")[0].split("!")[0]
+                # Détection de code technique de page (ex: c001, l002, h001, f003)
+                if re.match(r"^[HLFCDEhlfcde][0-9]{3,}$", base_seg):
+                    self.violations.append(
+                        AuditViolation(
+                            rule_id="C4",
+                            severity=Severity.AVERTISSEMENT,
+                            elements=f"{code} ({url})",
+                            constat=(
+                                f"Le segment d'URL '{seg}' est un code technique de page. "
+                                "Les URLs doivent être composées de slugs sémantiques en anglais reflétant le fil d'Ariane."
+                            ),
+                            proposition=(
+                                "Remplacer ce segment technique par un slug sémantique en anglais "
+                                "(ex. 'projects', '[id]', 'settings', 'overview')."
+                            ),
+                        )
+                    )
+                # Vérification des majuscules sur segments statiques
+                elif not (base_seg.startswith("[") and base_seg.endswith("]")) and not base_seg.startswith(":"):
+                    if any(c.isupper() for c in base_seg):
+                        self.violations.append(
+                            AuditViolation(
+                                rule_id="C4",
+                                severity=Severity.AVERTISSEMENT,
+                                elements=f"{code} ({url})",
+                                constat=f"Le segment d'URL '{seg}' contient des majuscules. Les URLs doivent être en minuscules.",
+                                proposition=f"Passer le segment en minuscules : '{base_seg.lower()}'.",
+                            )
+                        )
 
     def _check_c5_hubs_and_orders(self) -> None:
         """C5 : Tout hub (H) a au moins un enfant ; ordre distinct parmi enfants."""
@@ -973,6 +1013,266 @@ class IAValidator:
                             proposition="Intégrer ce segment dans un parcours ou le supprimer s'il est devenu obsolète.",
                         )
                     )
+
+    # ==========================================================================
+    # Contrôles Volet 3 : Conformité des artefacts générés pour ai-studio (MMD-01..04)
+    # ==========================================================================
+
+    def validate_generated_studio_artifacts(self, generated_dir: Path) -> List[AuditViolation]:
+        """Audit generated/.mmd, metadata.json and viewer hygiene against MMD-01..MMD-04."""
+        added: List[AuditViolation] = []
+
+        def _record(v: AuditViolation) -> None:
+            self.violations.append(v)
+            added.append(v)
+
+        if not generated_dir.exists() or not generated_dir.is_dir():
+            return added
+
+        # MMD-03 : Aucune copie locale du visualiseur dans generated/
+        for forbidden_name in ("preview.html", "index.html"):
+            forbidden_path = generated_dir / forbidden_name
+            if forbidden_path.exists():
+                _record(
+                    AuditViolation(
+                        rule_id="MMD-03",
+                        severity=Severity.BLOQUANT,
+                        elements=forbidden_path.name,
+                        constat=(
+                            f"Une copie locale du visualiseur ('{forbidden_name}') est présente dans '{generated_dir}'."
+                        ),
+                        proposition=(
+                            f"Supprimer '{forbidden_name}' du dossier généré et utiliser "
+                            "https://pi0up.github.io/ai-studio/ ou 'ia-tools preview'."
+                        ),
+                    )
+                )
+
+        # MMD-01 & MMD-02 : Contrôles sur chaque fichier .mmd
+        arrow_re = re.compile(r"-->|-\.->|==>")
+        inline_style_re = re.compile(
+            r"(?:^\s*(?:classDef|linkStyle|style)\b|:::[A-Za-z0-9_-]+|<div\s+class=[\"']ia-card)",
+            flags=re.IGNORECASE,
+        )
+
+        for mmd_path in sorted(generated_dir.glob("*.mmd")):
+            content = mmd_path.read_text(encoding="utf-8")
+            non_empty_lines = [ln.strip() for ln in content.splitlines() if ln.strip()]
+            first_line = non_empty_lines[0] if non_empty_lines else ""
+
+            # MMD-01 : En-tête %%@file en ligne 1 (sans frontmatter YAML)
+            if first_line.startswith("---") or not first_line.startswith("%%@file"):
+                _record(
+                    AuditViolation(
+                        rule_id="MMD-01",
+                        severity=Severity.BLOQUANT,
+                        elements=mmd_path.name,
+                        constat=(
+                            f"Le fichier '{mmd_path.name}' ne commence pas par une directive '%%@file' "
+                            "(ou utilise un frontmatter YAML obsolète)."
+                        ),
+                        proposition="Régénérer le diagramme avec 'ia-tools generate-mermaid' pour émettre '%%@file'.",
+                    )
+                )
+
+            meta, _ = MermaidGenerator.parse_directives(content)
+            kind = meta.get("kind")
+            if kind not in ("sitemap", "userflow", "reference"):
+                _record(
+                    AuditViolation(
+                        rule_id="MMD-01",
+                        severity=Severity.BLOQUANT,
+                        elements=mmd_path.name,
+                        constat=(
+                            f"Le fichier '{mmd_path.name}' ne déclare pas un attribut 'kind' valide "
+                            f"('sitemap', 'userflow' ou 'reference', reçu: '{kind}')."
+                        ),
+                        proposition="Ajouter 'kind=sitemap' ou 'kind=userflow' dans la directive '%%@file'.",
+                    )
+                )
+
+            # MMD-01 : Pureté Mermaid (zéro style inline / HTML card)
+            has_inline_style = False
+            for raw_line in content.splitlines():
+                stripped = raw_line.strip()
+                if stripped.startswith("%%"):
+                    continue
+                if inline_style_re.search(stripped):
+                    has_inline_style = True
+                    break
+            if has_inline_style:
+                _record(
+                    AuditViolation(
+                        rule_id="MMD-01",
+                        severity=Severity.BLOQUANT,
+                        elements=mmd_path.name,
+                        constat=(
+                            f"Le fichier '{mmd_path.name}' contient du style inline interdit "
+                            "(classDef, style, linkStyle, ::: ou HTML inline)."
+                        ),
+                        proposition="Supprimer tout style inline afin de préserver la pureté logique Mermaid (P2).",
+                    )
+                )
+
+            # MMD-02 : Interdiction des UC-*-overview.mmd obsolètes
+            if re.match(r"^UC-.*-overview\.mmd$", mmd_path.name):
+                _record(
+                    AuditViolation(
+                        rule_id="MMD-02",
+                        severity=Severity.BLOQUANT,
+                        elements=mmd_path.name,
+                        constat=(
+                            f"Le fichier '{mmd_path.name}' correspond à l'ancien format monolithique UC-*-overview.mmd."
+                        ),
+                        proposition=(
+                            "Supprimer ce fichier ; dans ai-studio v1.3+, les UC sont des dossiers natifs "
+                            "regroupant les fichiers PF-*.mmd via 'uc=UC-...' et 'use_cases' dans metadata.json."
+                        ),
+                    )
+                )
+
+            # MMD-02 : Contrôles spécifiques aux parcours PF-*.mmd
+            if mmd_path.name.startswith("PF-"):
+                uc_ref = meta.get("uc")
+                statut = meta.get("statut")
+                if kind != "userflow" or not isinstance(uc_ref, str) or not uc_ref.startswith("UC-"):
+                    _record(
+                        AuditViolation(
+                            rule_id="MMD-02",
+                            severity=Severity.BLOQUANT,
+                            elements=mmd_path.name,
+                            constat=(
+                                f"Le parcours '{mmd_path.name}' doit déclarer 'kind=userflow' et 'uc=UC-...' "
+                                f"(reçu kind='{kind}', uc='{uc_ref}')."
+                            ),
+                            proposition="Renseigner 'kind=userflow uc=UC-...' dans la directive '%%@file'.",
+                        )
+                    )
+                elif self.userflows.cas_usages and uc_ref not in self.userflows.cas_usages:
+                    _record(
+                        AuditViolation(
+                            rule_id="MMD-02",
+                            severity=Severity.BLOQUANT,
+                            elements=f"{mmd_path.name} ({uc_ref})",
+                            constat=f"Le cas d'usage '{uc_ref}' référencé dans '{mmd_path.name}' n'existe pas.",
+                            proposition="Aligner l'identifiant 'uc=' sur les fichiers infoarchi_docs/uc/UC-*.md.",
+                        )
+                    )
+
+                if statut not in ("nominal", "variante", "segment"):
+                    _record(
+                        AuditViolation(
+                            rule_id="MMD-02",
+                            severity=Severity.BLOQUANT,
+                            elements=mmd_path.name,
+                            constat=(
+                                f"Le parcours '{mmd_path.name}' doit déclarer 'statut=nominal|variante|segment' "
+                                f"(reçu: '{statut}')."
+                            ),
+                            proposition="Ajouter 'statut=nominal', 'statut=variante' ou 'statut=segment' dans '%%@file'.",
+                        )
+                    )
+
+            # MMD-02 : Détection d'arêtes chaînées sur une seule ligne sans %%@edge
+            has_edge_directives = any(ln.startswith("%%@edge") for ln in non_empty_lines)
+            if not has_edge_directives:
+                for raw_line in content.splitlines():
+                    stripped = raw_line.strip()
+                    if not stripped or stripped.startswith("%%"):
+                        continue
+                    if len(arrow_re.findall(stripped)) > 1:
+                        _record(
+                            AuditViolation(
+                                rule_id="MMD-02",
+                                severity=Severity.BLOQUANT,
+                                elements=mmd_path.name,
+                                constat=(
+                                    f"Le fichier '{mmd_path.name}' contient des arêtes chaînées sur une même ligne "
+                                    "sans directives '%%@edge' (tronquées par le parseur ai-studio)."
+                                ),
+                                proposition="Émettre une arête par ligne et déclarer les directives '%%@edge'.",
+                            )
+                        )
+                        break
+
+        # MMD-04 : Validation du registre metadata.json v1.3
+        metadata_path = generated_dir / "metadata.json"
+        if metadata_path.exists():
+            try:
+                meta_json = json.loads(metadata_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                _record(
+                    AuditViolation(
+                        rule_id="MMD-04",
+                        severity=Severity.BLOQUANT,
+                        elements="metadata.json",
+                        constat=f"Le fichier metadata.json est illisible ou invalide ({exc}).",
+                        proposition="Régénérer metadata.json avec 'ia-tools generate-mermaid'.",
+                    )
+                )
+                return added
+
+            if not isinstance(meta_json, dict):
+                _record(
+                    AuditViolation(
+                        rule_id="MMD-04",
+                        severity=Severity.BLOQUANT,
+                        elements="metadata.json",
+                        constat="La racine de metadata.json doit être un objet JSON.",
+                        proposition="Régénérer metadata.json avec 'ia-tools generate-mermaid'.",
+                    )
+                )
+                return added
+
+            header = meta_json.get("header")
+            entities = meta_json.get("entities")
+            if not isinstance(header, dict) or not isinstance(entities, dict):
+                _record(
+                    AuditViolation(
+                        rule_id="MMD-04",
+                        severity=Severity.AVERTISSEMENT,
+                        elements="metadata.json",
+                        constat=(
+                            "metadata.json utilise l'ancien schéma plat sans entête 'header' ni bloc 'entities'."
+                        ),
+                        proposition="Régénérer metadata.json au format canonique v1.3 via 'ia-tools generate-mermaid'.",
+                    )
+                )
+            else:
+                if header.get("format") != "ia-metadata":
+                    _record(
+                        AuditViolation(
+                            rule_id="MMD-04",
+                            severity=Severity.AVERTISSEMENT,
+                            elements="metadata.json",
+                            constat=(
+                                f"Format de métadonnées inattendu dans metadata.json ('{header.get('format')}')."
+                            ),
+                            proposition="Définir 'header.format = \"ia-metadata\"'.",
+                        )
+                    )
+                tpl_ver = str(header.get("template_version") or "")
+                major_minor = ".".join(tpl_ver.split(".")[:2]) if tpl_ver else ""
+                try:
+                    supported = load_studio_compat().get(
+                        "supported_template_versions", ["1.0", "1.1", "1.2", "1.3"]
+                    )
+                except OSError:
+                    supported = ["1.0", "1.1", "1.2", "1.3"]
+                if major_minor not in supported:
+                    _record(
+                        AuditViolation(
+                            rule_id="MMD-04",
+                            severity=Severity.AVERTISSEMENT,
+                            elements="metadata.json",
+                            constat=(
+                                f"Version de template '{tpl_ver}' non listée dans supported_template_versions ({supported})."
+                            ),
+                            proposition="Mettre à jour les diagrammes ou vérifier studio_compat.json.",
+                        )
+                    )
+
+        return added
 
     def format_report_markdown(self) -> str:
         """Génère le rapport d'audit formaté en tableau Markdown conforme à la section 8."""

@@ -123,9 +123,9 @@ python -m ia_tools.cli validate --dir infoarchi_docs
 ```
 - If violations are detected (broken references after external changes, broken URLs, missing break markers, uncovered pages), immediately apply normative corrective actions.
 - Audit generated `.mmd` artifacts (via `ia-audit`):
-  - Every userflow (`PF-*.mmd`) must feature line 1 `%%@file` metadata with `kind=userflow` (never `kind=sitemap`), `id`, `title`, `uc`, and `statut`.
-  - Every UC overview (`UC-*-overview.mmd`) must feature line 1 `%%@file` with `kind=userflow`, `view=uc`, and `uc=UC-...`.
+  - Every userflow (`PF-*.mmd`) must feature line 1 `%%@file` metadata with `kind=userflow` (never `kind=sitemap`), `id`, `title`, `uc`, and `statut` (no obsolete `UC-*-overview.mmd` files).
   - Sitemaps (`sitemap-*.mmd`) must explicitly declare `kind=sitemap`.
+  - `metadata.json` follows v1.3 schema (`header`, `diagrams`, `use_cases`, `entities`).
   - Zero `preview.html` or viewer copies produced in `generated/`.
 
 ### Step 7: Visual Inspection in Studio (Online Reference Visualizer)
