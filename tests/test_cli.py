@@ -1,6 +1,9 @@
-"""Tests unitaires pour l'interface CLI et la commande init d'Architecture de l'Information."""
+"""Tests unitaires pour l'interface CLI et l'intégration ai-studio."""
 
+import io
+import json
 import shutil
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -22,7 +25,6 @@ class TestCLI(unittest.TestCase):
         self.assertTrue((tpl_dir / "arborescence").exists())
 
     def test_init_minimal(self):
-        import sys
         old_argv = sys.argv
         try:
             sys.argv = ["ia_tools", "init", "--dir", str(self.temp_dir), "--mode", "minimal"]
@@ -32,13 +34,11 @@ class TestCLI(unittest.TestCase):
             self.assertTrue((self.temp_dir / "modules.md").exists())
             self.assertTrue((self.temp_dir / "registre" / "glossaire.md").exists())
             self.assertTrue((self.temp_dir / "uc" / "UC-template.md").exists())
-            # Mode minimal ne doit pas déployer templates/derived
             self.assertFalse((self.temp_dir / "templates" / "derived").exists())
         finally:
             sys.argv = old_argv
 
     def test_init_full(self):
-        import sys
         old_argv = sys.argv
         try:
             sys.argv = ["ia_tools", "init", "--dir", str(self.temp_dir), "--mode", "full"]
@@ -50,8 +50,7 @@ class TestCLI(unittest.TestCase):
         finally:
             sys.argv = old_argv
 
-    def test_generate_mermaid_and_unified_preview(self):
-        import sys
+    def test_generate_mermaid_studio_contract(self):
         old_argv = sys.argv
         fixtures_dir = Path(__file__).parent / "fixtures" / "valid_project"
         out_dir = self.temp_dir / "generated"
@@ -65,42 +64,41 @@ class TestCLI(unittest.TestCase):
                 str(out_dir),
                 "--type",
                 "all",
-                "--preview",
             ]
             exit_code = main()
             self.assertEqual(exit_code, 0)
 
-            # English naming for generated diagrams
             self.assertTrue((out_dir / "sitemap-overview.mmd").exists())
             self.assertTrue((out_dir / "sitemap-detailed.mmd").exists())
-            self.assertTrue((out_dir / "UC-DOSSIER-overview.mmd").exists())
-            self.assertTrue((out_dir / "PF-DOSSIER-NOM-collapsed.mmd").exists())
+            self.assertTrue((out_dir / "PF-DOSSIER-NOM.mmd").exists())
+            self.assertFalse((out_dir / "UC-DOSSIER-overview.mmd").exists())
+            self.assertFalse((out_dir / "PF-DOSSIER-NOM-collapsed.mmd").exists())
+            self.assertFalse((out_dir / "preview.html").exists())
+            self.assertFalse((out_dir / "index.html").exists())
 
-            # Frontmatter check
             overview_content = (out_dir / "sitemap-overview.mmd").read_text(encoding="utf-8")
-            self.assertTrue(overview_content.startswith("---"))
-            self.assertIn("title: Sitemap Overview", overview_content)
-            self.assertIn("type: sitemap", overview_content)
+            self.assertTrue(overview_content.startswith("%%@file "))
+            self.assertIn("kind=sitemap", overview_content)
+            self.assertNotIn("---", overview_content.splitlines()[0])
 
-            # Single unified preview file (Solution 1: pure static scanner)
-            preview_file = out_dir / "preview.html"
-            self.assertTrue(preview_file.exists())
-            preview_html = preview_file.read_text(encoding="utf-8")
-            self.assertIn("Information Architecture Studio", preview_html)
-            self.assertIn("btn-open-folder", preview_html)
-            self.assertIn("scanDirectoryHandle", preview_html)
+            pf_content = (out_dir / "PF-DOSSIER-NOM.mmd").read_text(encoding="utf-8")
+            self.assertTrue(pf_content.startswith("%%@file "))
+            self.assertIn("kind=userflow", pf_content)
+            self.assertIn("uc=UC-DOSSIER", pf_content)
 
-            # Node metadata json file
             meta_json_file = out_dir / "metadata.json"
             self.assertTrue(meta_json_file.exists())
-            meta_json = meta_json_file.read_text(encoding="utf-8")
-            self.assertIn('"HOME"', meta_json)
-            self.assertIn('"L001"', meta_json)
+            meta = json.loads(meta_json_file.read_text(encoding="utf-8"))
+            self.assertEqual(meta["header"]["format"], "ia-metadata")
+            self.assertEqual(meta["header"]["template_version"], "1.3.0")
+            self.assertIn("PF-DOSSIER-NOM.mmd", meta["diagrams"])
+            self.assertIn("UC-DOSSIER", meta["use_cases"])
+            self.assertIn("HOME", meta["entities"])
+            self.assertIn("L001", meta["entities"])
         finally:
             sys.argv = old_argv
 
     def test_extract_screens_english_naming(self):
-        import sys
         old_argv = sys.argv
         fixtures_dir = Path(__file__).parent / "fixtures" / "valid_project"
         out_dir = self.temp_dir / "generated" / "screen-sheets"
@@ -116,7 +114,6 @@ class TestCLI(unittest.TestCase):
             exit_code = main()
             self.assertEqual(exit_code, 0)
 
-            # Verify screen sheets are created with screen-[CODE].md pattern
             generated_screens = list(out_dir.glob("screen-*.md"))
             self.assertTrue(len(generated_screens) > 0)
             self.assertTrue(any("screen-C001" in s.name or "screen-L001" in s.name for s in generated_screens))
@@ -124,8 +121,6 @@ class TestCLI(unittest.TestCase):
             sys.argv = old_argv
 
     def test_studio_info(self):
-        import io
-        import sys
         old_argv = sys.argv
         captured_out = io.StringIO()
         try:
@@ -137,19 +132,42 @@ class TestCLI(unittest.TestCase):
             output = captured_out.getvalue()
             self.assertIn("https://github.com/Pi0up/ai-studio", output)
             self.assertIn("https://pi0up.github.io/ai-studio/", output)
+            self.assertIn("standalone.html", output)
+            self.assertIn("1.3.0", output)
         finally:
             sys.stdout = old_stdout
             sys.argv = old_argv
 
     def test_studio_sync_validation(self):
         from ia_tools.studio_sync import validate_studio_content
+
         self.assertFalse(validate_studio_content(""))
         self.assertFalse(validate_studio_content("short content"))
-        self.assertFalse(validate_studio_content("<html>" + "a" * 1500 + "</html>"))
-        self.assertTrue(validate_studio_content("<!doctype html><html><body>Information Architecture Studio render-target" + "x" * 1000 + "</body></html>"))
+        self.assertFalse(validate_studio_content("<html>" + "a" * 60000 + "</html>"))
+
+        # Reject modular GitHub Pages index.html (~9 KB with ./js/index-*.js and type="module")
+        modular_html = (
+            '<!doctype html><html><head><title>Information Architecture Studio v1.3.0</title>'
+            '<script type="module" src="./js/index-Da5cihyi.js"></script>'
+            '<link rel="stylesheet" href="./css/index-CysxfB4-.css"></head>'
+            '<body><div id="render-target"></div>'
+            + ("x" * 60000)
+            + "</body></html>"
+        )
+        self.assertFalse(validate_studio_content(modular_html))
+
+        # Accept >= 50 KB self-contained standalone HTML
+        standalone_html = (
+            "<!doctype html><html><head><title>Information Architecture Studio v1.3.0</title>"
+            "<style>body{}</style></head><body><div id=\"render-target\"></div>"
+            "<script>const v='1.3.0';</script>"
+            + ("x" * 55000)
+            + "</body></html>"
+        )
+        self.assertTrue(validate_studio_content(standalone_html))
 
     def test_infoarchi_docs_convention(self):
-        """Confirme que la racine unique infoarchi_docs charge conjointement sitemap et userflows pour le Studio."""
+        """Confirme que la racine unique infoarchi_docs génère sitemap et userflows conformes sans preview.html."""
         repo_root = Path(__file__).resolve().parent.parent
         ia_root = repo_root / "infoarchi_docs"
         self.assertTrue(ia_root.exists(), "infoarchi_docs folder must exist")
@@ -170,8 +188,6 @@ class TestCLI(unittest.TestCase):
         blocking = [v for v in violations if v.severity.value in ("Bloquant", "Blocking")]
         self.assertEqual(len(blocking), 0, f"No blocking violations allowed in infoarchi_docs: {blocking}")
 
-        # Test generation with the infoarchi_docs convention
-        import sys
         old_argv = sys.argv
         gen_dir = self.temp_dir / "generated"
         try:
@@ -184,7 +200,6 @@ class TestCLI(unittest.TestCase):
                 str(gen_dir),
                 "--type",
                 "all",
-                "--preview",
             ]
             exit_code = main()
             self.assertEqual(exit_code, 0)
@@ -202,11 +217,13 @@ class TestCLI(unittest.TestCase):
         finally:
             sys.argv = old_argv
 
-        self.assertTrue((gen_dir / "preview.html").exists())
+        self.assertFalse((gen_dir / "preview.html").exists())
+        self.assertFalse((gen_dir / "UC-CATALOGUE-overview.mmd").exists())
+        self.assertFalse((gen_dir / "UC-DOSSIER-overview.mmd").exists())
         self.assertTrue((gen_dir / "metadata.json").exists())
         self.assertTrue((gen_dir / "sitemap-overview.mmd").exists())
         self.assertTrue((gen_dir / "sitemap-detailed.mmd").exists())
-        self.assertTrue((gen_dir / "PF-CATALOGUE-NOM-collapsed.mmd").exists())
+        self.assertTrue((gen_dir / "PF-CATALOGUE-NOM.mmd").exists())
         self.assertTrue((gen_dir / "screen-sheets").exists())
 
 
