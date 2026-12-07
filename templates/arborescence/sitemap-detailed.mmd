@@ -1,12 +1,31 @@
----
-title: Sitemap Detailed
-type: sitemap
-id: sitemap-detailed
-version: 1.0.0
-roles: [ANONYMOUS, BUYER, ADMIN, AUTH]
-tags: [sitemap, detailed, architecture]
-description: Template d'arborescence détaillée (variantes, ancres, modules, renvois)
----
+%%@file id=sitemap-detailed kind=sitemap view=detailed roles=ANONYMOUS,BUYER,ADMIN,AUTH title="Sitemap Detailed" version="1.3"
+%%@node HOME code=HOME type=HOME access=public roles=ANONYMOUS,BUYER,ADMIN,AUTH url=/ order=1
+%%@node L001 code=L001 type=L access=public roles=ANONYMOUS,BUYER,ADMIN url=/search-results/ order=1
+%%@node L002 code=L002 type=L access=public roles=ANONYMOUS,BUYER,ADMIN url=/products/ order=2
+%%@node C001 code=C001 type=C access=public roles=ANONYMOUS,BUYER,ADMIN url=/products/[id]/ order=1 dynamic=yes
+%%@node F001 code=F001 type=F access=public roles=ANONYMOUS url=/login/ order=3
+%%@node D001 code=D001 type=D access=protected roles=BUYER,ADMIN url=/account/ order=4
+%%@node F002 code=F002 type=F access=protected roles=BUYER,ADMIN url=/checkout/ order=5
+%%@node C001_anc_reviews code=C001#reviews type=ANC
+%%@node C001_dlg_quick_view code=C001!quick-view type=DLG
+%%@node C001_BUYER code=C001@BUYER type=C access=protected roles=BUYER url=/products/[id]/
+%%@node C001_ADMIN_EDIT code=C001@ADMIN:EDIT type=C access=protected roles=ADMIN url=/products/[id]/
+%%@node M001 code=M001 type=MOD scope=ALL
+%%@node M002 code=M002 type=MOD scope=AUTH
+%%@edge HOME>L001 kind=navigation
+%%@edge HOME>L002 kind=navigation
+%%@edge HOME>F001 kind=navigation
+%%@edge HOME>D001 kind=navigation
+%%@edge HOME>F002 kind=navigation
+%%@edge L002>C001 kind=navigation
+%%@edge C001>C001_anc_reviews kind=attach
+%%@edge C001>C001_dlg_quick_view kind=attach
+%%@edge C001>C001_BUYER kind=attach
+%%@edge C001>C001_ADMIN_EDIT kind=attach
+%%@edge C001>M001 kind=invoke
+%%@edge D001>M002 kind=invoke
+%%@edge C001_BUYER>F002 kind=action ref=FEAT-COMMANDER
+%%@edge L001>C001 kind=action ref=FEAT-OUVRIR-PRODUIT
 flowchart TD
 
     %% --------------------------------------------------------------------------
@@ -29,45 +48,40 @@ flowchart TD
 
     %% --------------------------------------------------------------------------
     %% 2. Ancres internes (#) et Popins rattachées (!)
-    %% Règle : Rattachées à la page, non autonomes (Table composants_page)
     %% --------------------------------------------------------------------------
-    subgraph Sub_C001["Composants rattachés à C001"]
+    subgraph Sub_C001["Composants de C001"]
         direction TB
-        C001_ANC["#reviews (Avis clients)"]
-        C001_POP["!quick-view (Aperçu rapide)"]
+        C001_anc_reviews["#reviews (Avis clients)"]
+        C001_dlg_quick_view["!quick-view (Aperçu rapide)"]
     end
-    C001 -.-> C001_ANC
-    C001 -.-> C001_POP
+    C001 -.-> C001_anc_reviews
+    C001 -.-> C001_dlg_quick_view
 
     %% --------------------------------------------------------------------------
     %% 3. Variantes de pages (Grammaire : CODE[@ROLE][:VARIANT])
-    %% Déclarées dans la table `variantes`
     %% --------------------------------------------------------------------------
-    subgraph Variantes_C001["Variantes déclarées pour C001"]
+    subgraph Variantes_C001["Variantes de C001"]
         direction TB
         C001_BUYER["C001@BUYER (Consultation acheteur)"]
         C001_ADMIN_EDIT["C001@ADMIN:EDIT (Édition catalogue)"]
     end
-    C001 === Variantes_C001
+    C001 -.-> C001_BUYER
+    C001 -.-> C001_ADMIN_EDIT
 
     %% --------------------------------------------------------------------------
     %% 4. Modules Transverses (Code M, Hors Arbre)
-    %% Invocables depuis les pages autorisées
     %% --------------------------------------------------------------------------
-    subgraph ModulesTransverses["Modules Transverses (Hors Arbre)"]
+    subgraph ModulesTransverses["Modules Transverses"]
         direction TB
-        M001["M001 !help-panel [Portée: ALL]"]
-        M002["M002 !user-preferences [Portée: AUTH]"]
+        M001["help-panel<br/>!help-panel"]
+        M002["user-preferences<br/>!user-preferences"]
     end
 
-    %% Invocations de modules depuis des pages
-    C001 -. "!help-panel" .-> M001
-    D001 -. "!user-preferences" .-> M002
+    C001 -.->|"!help-panel"| M001
+    D001 -.->|"!user-preferences"| M002
 
     %% --------------------------------------------------------------------------
     %% 5. Renvois Fonctionnels (Table `renvois`)
-    %% Navigation transversale déclenchée par une fonctionnalité (FEAT-XXX)
-    %% Syntaxe : source -. "FEAT-XXX" .-> cible
     %% --------------------------------------------------------------------------
-    C001_BUYER -. "FEAT-COMMANDER" .-> F002
-    L001 -. "FEAT-OUVRIR-PRODUIT" .-> C001
+    C001_BUYER -.->|"FEAT-COMMANDER"| F002
+    L001 -.->|"FEAT-OUVRIR-PRODUIT"| C001
