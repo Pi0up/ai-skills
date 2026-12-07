@@ -1,17 +1,22 @@
----
-title: Sitemap By Role (@BUYER)
-type: sitemap
-id: sitemap-by-role
-version: 1.0.0
-roles: [BUYER]
-tags: [sitemap, role-view, buyer]
-description: Template d'arborescence filtrée par rôle utilisateur (@BUYER)
----
+%%@file id=sitemap-by-role kind=sitemap view=role role=BUYER roles=BUYER title="Sitemap By Role (@BUYER)" version="1.3"
+%%@node HOME code=HOME type=HOME access=public roles=ANONYMOUS,BUYER url=/ order=1
+%%@node L002 code=L002 type=L access=public roles=ANONYMOUS,BUYER url=/products/ order=1
+%%@node C001_BUYER code=C001@BUYER type=C access=protected roles=BUYER url=/products/[id]/ order=1 dynamic=yes
+%%@node D001 code=D001 type=D access=protected roles=BUYER url=/account/ order=2
+%%@node F002 code=F002 type=F access=protected roles=BUYER url=/account/checkout/ order=1
+%%@node M001 code=M001 type=MOD scope=ALL
+%%@node M002 code=M002 type=MOD scope=AUTH
+%%@edge HOME>L002 kind=navigation
+%%@edge HOME>D001 kind=navigation
+%%@edge L002>C001_BUYER kind=navigation
+%%@edge D001>F002 kind=navigation
+%%@edge C001_BUYER>M001 kind=invoke
+%%@edge D001>M002 kind=invoke
+%%@edge C001_BUYER>F002 kind=action ref=FEAT-COMMANDER
 flowchart TD
 
     %% --------------------------------------------------------------------------
     %% Pages accessibles au rôle (@BUYER)
-    %% Les pages réservées à d'autres rôles (ex: Admin) sont masquées/filtrées
     %% --------------------------------------------------------------------------
     HOME["home<br/>/"]
     L002["products<br/>products/"]
@@ -19,7 +24,6 @@ flowchart TD
     D001["account<br/>account/"]
     F002["checkout<br/>checkout/"]
 
-    %% Arborescence visible pour ce rôle
     HOME --> L002
     HOME --> D001
     L002 --> C001_BUYER
@@ -27,17 +31,15 @@ flowchart TD
 
     %% --------------------------------------------------------------------------
     %% Modules transverses éligibles à la portée du rôle
-    %% Portées éligibles : ALL, AUTH (si le rôle est connecté), ou @BUYER
     %% --------------------------------------------------------------------------
     subgraph ModulesRole["Modules accessibles pour @BUYER"]
         direction TB
-        M001["M001 !help-panel [Portée: ALL]"]
-        M002["M002 !user-preferences [Portée: AUTH]"]
+        M001["help-panel<br/>!help-panel"]
+        M002["user-preferences<br/>!user-preferences"]
     end
 
-    %% Invocations possibles pour ce rôle
-    C001_BUYER -. "!help-panel" .-> M001
-    D001 -. "!user-preferences" .-> M002
+    C001_BUYER -.->|"!help-panel"| M001
+    D001 -.->|"!user-preferences"| M002
 
     %% Renvois fonctionnels ouverts au rôle
-    C001_BUYER -. "FEAT-Commander" .-> F002
+    C001_BUYER -.->|"FEAT-COMMANDER"| F002

@@ -1,24 +1,28 @@
----
-title: Components Palette
-type: reference
-id: COMPONENTS-PALETTE
-version: 1.1.0
-roles: [ALL]
-tags: [userflow, reference, palette, syntax]
-description: Palette visuelle et aide-mémoire des nœuds et liaisons de parcours
----
+%%@file id=COMPONENTS-PALETTE kind=reference roles=ALL title="Components Palette" version="1.3"
+%%@node N_ECR code=HOME type=ECR order=1
+%%@node N_ACT code=ND-001 type=ACT ref=FEAT-EXEMPLE order=2
+%%@node N_ATT code=ND-002 type=ATT order=3
+%%@node N_EXT code=EXT-TIERS type=EXT order=4
+%%@node N_CALL code=PF-EXEMPLE-SEG type=CALL ref=PF-EXEMPLE-SEG order=5
+%%@node N_RUPT code=ND-003 type=ATT break=yes persist=session resume=N_OBS delay=5m order=6
+%%@node N_NON_OBS code=ND-004 type=EXT obs=none order=7
+%%@node N_OBS code=C001 type=ECR order=8
+%%@edge L1_A>L1_B kind=nominal
+%%@edge L2_A>L2_B kind=variant
+%%@edge L_CALL>L_CALL_NEXT kind=nominal
+%%@edge L_EXT>L_EXT_NEXT kind=nominal
 flowchart LR
 
     %% --------------------------------------------------------------------------
-    %% 1. Types de Nœuds et Leurs Formes Géométriques Strictes
+    %% 1. Types de Nœuds et Leurs Formes Mermaid
     %% --------------------------------------------------------------------------
-    subgraph TypesNoeuds["1. Types de Nœuds (Formes Mermaid)"]
+    subgraph TypesNoeuds["1. Types de Nœuds"]
         direction TB
-        N_ECR(["ECR : Écran / État d'écran ([ND-xxx ECR PG:État])"])
-        N_ACT["ACT : Action utilisateur sur FEAT [ND-xxx ACT FEAT-xxx]"]
-        N_ATT{{"ATT : Attente / Traitement async {{ND-xxx ATT Traitement}}"}}
-        N_EXT[/"EXT : Événement hors application [/ND-xxx EXT Email ou tiers/]" /]
-        N_CALL[["CALL : Appel sous-parcours [[CALL PF-xxx]]"]]
+        N_ECR(["ECR : Écran / État d'écran"])
+        N_ACT["ACT : Action utilisateur sur FEAT"]
+        N_ATT{{"ATT : Attente / Traitement async"}}
+        N_EXT[/"EXT : Événement hors application"/]
+        N_CALL[["CALL : Appel sous-parcours"]]
     end
 
     %% --------------------------------------------------------------------------
@@ -27,17 +31,17 @@ flowchart LR
     subgraph MarqueursEtats["2. Annotations & Observabilité"]
         direction TB
         N_RUPT{{"Nœud avec Rupture déclarée ⏸"}}
-        N_NON_OBS[/"Nœud Non Observable (Bord pointillé)"/]
+        N_NON_OBS[/"Nœud Non Observable"/]
         N_OBS(["Nœud Observable (Signal URL ou événement dédié)"])
     end
 
     %% --------------------------------------------------------------------------
-    %% 3. Typologie des Liaisons & Styles de Lignes
+    %% 3. Typologie des Liaisons
     %% --------------------------------------------------------------------------
-    subgraph Liaisons["3. Typologie des Liaisons & Styles de Lignes"]
+    subgraph Liaisons["3. Typologie des Liaisons"]
         direction TB
-        L1_A["Étape N"] -->|"Flux nominal (-->) : Trait plein sombre"| L1_B["Étape N+1"]
-        L2_A["Étape N"] -.->|"Variante / Dérivation (-.->) : Trait pointillé gris"| L2_B["Étape Variante"]
-        L_CALL[["CALL PF-xxx"]] -->|"Sortie sous-parcours : Trait violet"| L_CALL_NEXT["Écran d'atterrissage"]
-        L_EXT[/"EXT Tiers ⏸"/] -->|"Sortie événement externe : Trait orange"| L_EXT_NEXT["Écran de reprise"]
+        L1_A["Étape N"] -->|"Flux nominal"| L1_B["Étape N+1"]
+        L2_A["Étape N"] -.->|"Variante / Dérivation"| L2_B["Étape Variante"]
+        L_CALL[["CALL PF-xxx"]] -->|"Sortie sous-parcours"| L_CALL_NEXT["Écran d'atterrissage"]
+        L_EXT[/"EXT Tiers ⏸"/] -->|"Sortie événement externe"| L_EXT_NEXT["Écran de reprise"]
     end

@@ -1,0 +1,11 @@
+{
+  "repo": "Pi0up/ai-studio",
+  "webapp_url": "https://pi0up.github.io/ai-studio/",
+  "standalone_url": "https://pi0up.github.io/ai-studio/standalone.html",
+  "releases_url": "https://github.com/Pi0up/ai-studio/releases",
+  "recommended_version": "1.3.0",
+  "metadata_format": "ia-metadata",
+  "metadata_version": "1.3.0",
+  "template_version": "1.3.0",
+  "supported_template_versions": ["1.0", "1.1", "1.2", "1.3"]
+}
